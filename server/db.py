@@ -6,8 +6,6 @@ functions; the agent never touches SQL. Three tools live here:
   - get_employee()                 read  — look up people
   - check_software_subscription()  read  — seat usage for a SaaS (the over-limit signal)
   - create_access_request()        WRITE — file a request, status pending_approval
-  - check_asset_inventory()        read  — spare hardware by type + location (homework)
-  - list_employee_tickets()        read  — an employee's IT tickets (homework)
 
 The last one is the lab's first write tool. It's what Lesson 9 orchestrates: an
 access request that a human then has to approve.
@@ -92,59 +90,6 @@ def check_software_subscription(software: str) -> list[dict]:
         sub["over_limit"] = sub["active_seats"] >= sub["seat_limit"]
         results.append(sub)
     return results
-
-
-# Locations are stored as full country names, but people ask with abbreviations
-# ("spare laptops in the US?"). A substring match on "us" would miss "United
-# States" and could hit unrelated names, so expand the common short forms first.
-LOCATION_ALIASES = {
-    "us": "United States", "usa": "United States", "u.s.": "United States",
-    "uk": "United Kingdom", "gb": "United Kingdom", "il": "Israel",
-    "de": "Germany", "in": "India",
-}
-
-
-def check_asset_inventory(asset_type: str, location: str) -> list[dict]:
-    """List AVAILABLE (unassigned) assets of a type at a location.
-
-    Matching is case-insensitive and partial on both fields, so 'laptop',
-    'Laptops' and 'Laptop' all work, and a location abbreviation is expanded via
-    LOCATION_ALIASES. An empty list means nothing spare there — not an error.
-    """
-    type_stem = asset_type.strip().rstrip("sS")          # 'laptops' -> 'laptop'
-    loc = location.strip()
-    loc = LOCATION_ALIASES.get(loc.lower(), loc)
-    rows = _conn().execute(
-        "SELECT asset_id, asset_type, model, status, location, notes FROM assets "
-        "WHERE status = 'available' "
-        "  AND lower(asset_type) LIKE lower(?) AND lower(location) LIKE lower(?) "
-        "ORDER BY asset_type, asset_id",
-        (f"%{type_stem}%", f"%{loc}%"),
-    ).fetchall()
-    return [dict(row) for row in rows]
-
-
-def list_employee_tickets(employee_id: str) -> list[dict]:
-    """List every IT ticket filed by an employee, newest first, with its status.
-
-    Returns all statuses (open, pending_approval, planned, ...) so the caller can
-    filter. An unknown employee id is an error, like create_access_request — that
-    tells the agent to resolve the id with get_employee rather than report "no
-    tickets" for a person who doesn't exist.
-    """
-    conn = _conn()
-    if conn.execute(
-        "SELECT 1 FROM employees WHERE employee_id = ?", (employee_id,)
-    ).fetchone() is None:
-        raise ValueError(f"No employee {employee_id!r}. Look them up with get_employee first.")
-
-    rows = conn.execute(
-        "SELECT ticket_id, category, subcategory, priority, status, subject, "
-        "       description, created_at, assigned_team, related_system_id "
-        "FROM tickets WHERE employee_id = ? ORDER BY created_at DESC",
-        (employee_id,),
-    ).fetchall()
-    return [dict(row) for row in rows]
 
 
 def create_access_request(

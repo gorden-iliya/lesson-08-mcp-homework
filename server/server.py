@@ -8,10 +8,6 @@ four more, each backed by a completely different system:
   - check_software_subscription() -> a SQL read: SaaS seat usage (db.py)
   - create_access_request()       -> a SQL WRITE: file an access request (db.py)
 
-Homework additions (read-only, same shape as check_software_subscription):
-  - check_asset_inventory()       -> a SQL read: spare hardware by type + location
-  - list_employee_tickets()       -> a SQL read: an employee's IT tickets
-
 Six tools, three backends (plain files, a FAISS index, SQLite) — and to the agent
 they are all just tools with a name and a schema. That uniformity is the whole
 point of MCP. Notice that agent.py and client.py are UNCHANGED from Exercise 2:
@@ -97,37 +93,6 @@ def check_software_subscription(software: str) -> list[dict]:
         software: The software or vendor name, e.g. 'Webex' or 'Salesforce'.
     """
     return db.check_software_subscription(software)
-
-
-@mcp.tool()
-def check_asset_inventory(asset_type: str, location: str) -> list[dict]:
-    """Find SPARE (available, unassigned) hardware of a given type at a location.
-
-    Use this for equipment-availability questions — 'any spare laptops in the US?',
-    'is there a monitor available in Israel?'. It reads the asset inventory only; it
-    does not reserve or assign anything. An empty list means none are available
-    there.
-
-    Args:
-        asset_type: The kind of hardware, e.g. 'Laptop' or 'Monitor'.
-        location: The country, e.g. 'Israel', 'United States' (or 'US'), 'UK'.
-    """
-    return db.check_asset_inventory(asset_type, location)
-
-
-@mcp.tool()
-def list_employee_tickets(employee_id: str) -> list[dict]:
-    """List the IT support tickets an employee has filed, with each ticket's status.
-
-    Use this to answer 'what tickets does E010 have open?' or 'what's the status of
-    my ticket?'. Returns every ticket (open, pending_approval, planned, ...) — filter
-    by status in your answer. Read-only. Resolve a name to an id with get_employee
-    first.
-
-    Args:
-        employee_id: The employee id, e.g. 'E010'.
-    """
-    return db.list_employee_tickets(employee_id)
 
 
 @mcp.tool()
