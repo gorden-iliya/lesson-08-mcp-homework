@@ -8,6 +8,7 @@ functions; the agent never touches SQL. Three tools live here:
   - create_access_request()        WRITE — file a request, status pending_approval
   - check_asset_inventory()        read  — spare hardware by type + location (homework)
   - list_employee_tickets()        read  — an employee's IT tickets (homework)
+  - create_ticket()                WRITE — file an IT support ticket, status open (homework)
 
 The last one is the lab's first write tool. It's what Lesson 9 orchestrates: an
 access request that a human then has to approve.
@@ -200,3 +201,55 @@ def create_access_request(
         "status": "pending_approval",
         "created_at": created_at,
     }
+
+# Which team works a ticket, by category. Every seed ticket is woked by IT, so
+# IT is also the fallback for a category not listed here.
+CATEGORY_TEAMS = {
+    "access": "IT", "hardware": "IT", "software": "IT", "network": "IT",
+    "security": "Security", "onboarding": "IT", "hr": "HR",
+}
+DEFAULT_TEAM = "IT"
+
+def create_ticket(employee_id: str, subject: str, description: str, category: str) -> dict:
+    """
+    File a new IT support ticket for a employee; status 'open'.
+    
+    The second WRITE tool, build like create_access_request:
+    1. check the employee exists
+    2. generate an id
+    3. insert one row and return it
+
+    It does NOT decide, assign or resolve anything - approval gates are Lesson 9's job.
+    """
+    conn = _conn()
+
+    if conn.execute(
+        "SELECT 1 FROM employees WHERE employee_id = ?", (employee_id,)
+    ).fetchone() is None:
+        raise ValueError(f"No employee {employee_id!r}. Look them up with get_employee first.")
+
+    # Ids TCK-0001, TCK-0002, ... Look only at TCK- ids: the seed's T001..T006 use a
+    # different scheme and would break the number parsing. Zero-padding keeps the 
+    # text sort in number order.
+    last = conn.execute(
+        "SELECT ticket_id FROM tickets WHERE ticket_id LIKE 'TCK-%' "
+        "ORDER BY ticket_id DESC LIMIT 1"
+    ).fetchone()
+    next_num = int(last["ticket_id"][4:]) + 1 if last else 1
+    ticket_id = f"TCK-{next_num:04d}"
+
+    assigned_team = CATEGORY_TEAMS.get(category.strip().lower(), DEFAULT_TEAM)
+    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+    conn.execute(
+        "INSERT INTO tickets "
+        "(ticket_id, employee_id, category, subcategory, priority, status, " 
+        " subject, description, created_at, assigned_team, related_system_id) "
+        "VALUES (?, ?, ?, ?, 'medium', 'open', ?, ?, ?, ?, NULL)",
+        (ticket_id, employee_id, category, category, subject, description,
+         created_at, assigned_team)
+    )
+    conn.commit()
+
+    row = conn.execute("SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,)).fetchone()
+    return dict(row)
