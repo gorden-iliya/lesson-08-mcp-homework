@@ -7,6 +7,8 @@ four more, each backed by a completely different system:
   - get_employee()                -> a SQL lookup in the NovaOps database (db.py)
   - check_software_subscription() -> a SQL read: SaaS seat usage (db.py)
   - create_access_request()       -> a SQL WRITE: file an access request (db.py)
+  - check_asset_inventory()       -> a SQL read: spare hardware by type + location
+  - list_employee_tickets()       -> a SQL read: an employee's IT tickets
 
 Six tools, three backends (plain files, a FAISS index, SQLite) — and to the agent
 they are all just tools with a name and a schema. That uniformity is the whole
@@ -94,6 +96,46 @@ def check_software_subscription(software: str) -> list[dict]:
     """
     return db.check_software_subscription(software)
 
+@mcp.tool()
+def check_asset_inventory(asset_type: str, location: str) -> list[dict]:
+    """
+    - description:
+    Find SPARE (available, unassigned) hardware of a given type at a location.
+    - cases and example:
+    Use this for equipment-availability questions - 'any spare laptops in the US?',
+    'is there a monitor available in Israel?'. 
+    - limits:
+    It reads the asset inventory only;
+    - Don't do:
+    It does not reserve or assign anything.
+    - edge-case:
+    if not found:
+    An empty list means none are available there.
+
+    Args:
+    asset_type: the kind of hardware, e.g. 'Laptop' or 'Monitor'.
+    location: The country, e.g. 'Israel', 'United States' (or 'US'), 'UK'.
+    """
+    return db.check_asset_inventory(asset_type, location)
+
+@mcp.tool()
+def list_employee_tickets(employee_id: str) -> list[dict]:
+    """
+    - description:
+    List the IT support tickets an employee has filed, with each ticket's status.
+    - examples:
+    Use this to answer 'what tickets does E010 have open?' or what's the status of my ticket?
+    - returns:
+    Return every ticket(open, pending_approval, planned,...) - filter by status in your answer.
+    - limits:
+    Read-only
+    - edge-cases:
+    Resolve a name to an id with the get_employee first.
+
+    Args:
+    employee_id: the employee id, e.g. 'E010'.
+    """
+    return db.list_employee_tickets(employee_id)
 
 @mcp.tool()
 def create_access_request(
