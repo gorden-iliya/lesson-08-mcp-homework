@@ -9,6 +9,7 @@ four more, each backed by a completely different system:
   - create_access_request()       -> a SQL WRITE: file an access request (db.py)
   - check_asset_inventory()       -> a SQL read: spare hardware by type + location
   - list_employee_tickets()       -> a SQL read: an employee's IT tickets
+  - create_ticket()               -> a SQL WRITE: file an IT support ticket (db.py)
 
 Six tools, three backends (plain files, a FAISS index, SQLite) — and to the agent
 they are all just tools with a name and a schema. That uniformity is the whole
@@ -154,6 +155,30 @@ def create_access_request(
     """
     return db.create_access_request(employee_id, software, business_justification)
 
+@mcp.tool()
+def create_ticket(employee_id: str, subject: str, description: str, category: str) -> dict:
+    """
+    File a new IT support ticket for an employee_id (status: open).
+
+    This WRITES to the database. 
+    Use it when the user reports a technical problem
+    or explicitly asks for a ticket - e.g. 'E010 can't connect to VPN',
+    'my laptop won't boot'. 
+    Do NOT use it for requests to get access to software
+    or a license (e.g. 'Webex says I'm not licensed') - use create_access_request for those.
+    Resolve a name to an employee id with get_employee first.
+
+    It only files the ticket; it does not fix the problem or assign a person.
+    Tell the user the new ticket id and that it is open.
+
+    Args:
+        employee_id: The employee the ticket is for, e.g. 'E010'.
+        subject: A short one-line summary, e.g. 'Cannot connect to VPN'.
+        description: What is happening, in the user's words plus any details.
+        category: One of Access, Hardware, Software, Network, Security, Onboarding, HR.
+                  Decides the team that works the ticket
+    """
+    return db.create_ticket(employee_id, subject, description, category)
 
 if __name__ == "__main__":
     # Build the retrieval index up front so the first question isn't slow. The
