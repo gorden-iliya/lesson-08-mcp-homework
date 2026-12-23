@@ -1,0 +1,19 @@
+services:
+  kb-db:
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_USER: novaops
+      POSTGRES_PASSWORD: novaops
+      POSTGRES_DB: novaops_kb
+    ports:
+      - "5433:5432"
+    volumes:
+      - kb-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novaops -d novaops_kb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  kb-data:
