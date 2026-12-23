@@ -5,3 +5,4 @@ python-dotenv       # load the shared .env
 mcp>=2             # the Model Context Protocol SDK v2 — MCPServer (server) + high-level Client. NOTE: 2.0 removed `mcp.server.fastmcp` and renamed fields to snake_case; this lab is the 2.0 rewrite of Lesson 8.
 faiss-cpu           # local vector index for the knowledge-base tool (Exercise 3)
 numpy               # vector math for FAISS
+psycopg2-binary     # PostgreSQL driver for the pgvector KB store (Task 3)
